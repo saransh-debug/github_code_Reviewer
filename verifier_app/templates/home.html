@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GitHub PR Analyzer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --panel: #111118;
+      --border: #1f1f2e;
+      --accent1: #7c3aed;
+      --accent2: #06b6d4;
+      --accent3: #f59e0b;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --glow1: rgba(124, 58, 237, 0.35);
+      --glow2: rgba(6, 182, 212, 0.25);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,58,237,0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,58,237,0.07) 1px, transparent 1px);
+      background-size: 40px 40px;
+      animation: gridShift 20s linear infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes gridShift {
+      0%   { transform: translate(0, 0); }
+      100% { transform: translate(40px, 40px); }
+    }
+
+    /* Floating orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 0;
+      animation: floatOrb 12s ease-in-out infinite alternate;
+    }
+    .orb1 { width: 380px; height: 380px; background: var(--accent1); top: -100px; left: -80px; animation-delay: 0s; }
+    .orb2 { width: 280px; height: 280px; background: var(--accent2); bottom: -80px; right: -60px; animation-delay: -4s; }
+    .orb3 { width: 200px; height: 200px; background: var(--accent3); top: 50%; left: 60%; animation-delay: -8s; }
+
+    @keyframes floatOrb {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(30px, 25px) scale(1.1); }
+    }
+
+    /* Card */
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 44px 40px 40px;
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      flex-direction: column;
+      box-shadow:
+        0 0 0 1px rgba(124,58,237,0.15),
+        0 30px 80px rgba(0,0,0,0.6),
+        inset 0 1px 0 rgba(255,255,255,0.05);
+      animation: cardIn 0.7s cubic-bezier(0.23, 1, 0.32, 1) both;
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(30px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Accent bar at top */
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 20%; right: 20%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent1), var(--accent2), transparent);
+      border-radius: 2px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+
+    /* Card content - two column layout */
+    .card-content {
+      display: flex;
+      gap: 40px;
+      flex: 1;
+    }
+
+    .form-section {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .result-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .logo {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 20px var(--glow1);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      line-height: 1.2;
+    }
+
+    h1 span {
+      display: block;
+      font-size: 11px;
+      font-family: 'Space Mono', monospace;
+      font-weight: 400;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    /* Form groups */
+    .form-group {
+      margin-bottom: 18px;
+      position: relative;
+      opacity: 0;
+      animation: fieldIn 0.5s ease forwards;
+    }
+    .form-group:nth-child(1) { animation-delay: 0.15s; }
+    .form-group:nth-child(2) { animation-delay: 0.25s; }
+    .form-group:nth-child(3) { animation-delay: 0.35s; }
+    .form-group:nth-child(4) { animation-delay: 0.45s; }
+
+    @keyframes fieldIn {
+      from { opacity: 0; transform: translateX(-12px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    label {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 13px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 15px;
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    input {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      padding: 12px 14px 12px 38px;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus {
+      border-color: var(--accent1);
+      background: rgba(124, 58, 237, 0.07);
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.15), 0 0 20px var(--glow1);
+    }
+
+    input::placeholder { color: var(--muted); opacity: 0.7; }
+
+    /* PR number accent */
+    #pr-group input:focus {
+      border-color: var(--accent2);
+      background: rgba(6,182,212,0.07);
+      box-shadow: 0 0 0 3px rgba(6,182,212,0.15), 0 0 20px var(--glow2);
+    }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 22px 0;
+    }
+
+    /* Button */
+    button[type="submit"] {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 11px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--accent1) 0%, #4f46e5 50%, var(--accent2) 100%);
+      color: #fff;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 24px var(--glow1), 0 0 0 1px rgba(255,255,255,0.08) inset;
+      animation: fieldIn 0.5s 0.55s ease forwards;
+      opacity: 0;
+      text-transform: uppercase;
+    }
+
+    button[type="submit"]::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent 60%);
+      pointer-events: none;
+    }
+
+    button[type="submit"]:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px var(--glow1), 0 0 0 1px rgba(255,255,255,0.1) inset;
+    }
+
+    button[type="submit"]:active {
+      transform: translateY(0);
+    }
+
+    button[type="submit"].loading {
+      pointer-events: none;
+      opacity: 0.8;
+    }
+
+    /* Spinner inside button */
+    .btn-text { transition: opacity 0.2s; }
+    .btn-spinner {
+      display: none;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .loading .btn-text { opacity: 0; }
+    .loading .btn-spinner { display: block; }
+
+    @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+    /* Response area */
+    #response-wrap {
+      border-radius: 12px;
+      overflow: hidden;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+    }
+
+    #response-wrap.hidden {
+      border-color: transparent;
+      background: transparent;
+      border: 1px dashed var(--border);
+      align-items: center;
+      justify-content: center;
+    }
+
+    #response-wrap.hidden::after {
+      content: 'Results will appear here';
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    #response {
+      background: transparent;
+      border: none;
+      padding: 14px 16px;
+      font-size: 12px;
+      line-height: 1.7;
+      word-break: break-all;
+      color: var(--text);
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    #response.success {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16,185,129,0.06);
+      color: #6ee7b7;
+    }
+    #response.error {
+      border-color: rgba(239, 68, 68, 0.4);
+      background: rgba(239,68,68,0.06);
+      color: #fca5a5;
+    }
+
+    /* Status tag */
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      padding: 3px 9px;
+      border-radius: 20px;
+      margin-bottom: 7px;
+    }
+    .status-tag.ok  { background: rgba(16,185,129,0.15); color: #34d399; }
+    .status-tag.err { background: rgba(239,68,68,0.15);  color: #f87171; }
+    .status-tag .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* Footer */
+    .card-footer {
+      margin-top: 22px;
+      font-size: 10px;
+      color: var(--muted);
+      text-align: center;
+      letter-spacing: 1px;
+      opacity: 0.6;
+    }
+  </style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="card">
+
+  <div class="header">
+    <div class="logo">🔍</div>
+    <h1>
+      PR Analyzer
+      <span>GitHub · Code Review Tool</span>
+    </h1>
+  </div>
+
+  <div class="card-content">
+    <div class="form-section">
+      <form id="githubForm">
+        {% csrf_token %}
+
+        <div class="form-group">
+          <label>GitHub Username</label>
+          <div class="input-wrap">
+            <span class="input-icon">👤</span>
+            <input type="text" id="username" placeholder="octocat" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Repository Name</label>
+          <div class="input-wrap">
+            <span class="input-icon">📁</span>
+            <input type="text" id="repo" placeholder="my-awesome-repo" required />
+          </div>
+        </div>
+
+        <div class="form-group" id="pr-group">
+          <label>Pull Request Number</label>
+          <div class="input-wrap">
+            <span class="input-icon">#</span>
+            <input type="number" id="pr" placeholder="42" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>GitHub Token</label>
+          <div class="input-wrap">
+            <span class="input-icon">🔑</span>
+            <input type="password" id="token" placeholder="ghp_xxxxxxxxxxxx" required />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <button type="submit">
+          <span class="btn-text">⚡ Analyze Pull Request</span>
+          <span class="btn-spinner"></span>
+        </button>
+      </form>
+    </div>
+
+    <div class="result-section">
+      <div id="response-wrap" class="hidden">
+        <div id="response"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="card-footer">Secure · Encrypted · No data stored</p>
+</div>
+
+<script>
+  function getCSRFToken() {
+    let uuid = ""
+    const token = document.querySelector('[name=csrfmiddlewaretoken]');
+    return token ? token.value : '';
+  }
+
+  const form    = document.getElementById("githubForm");
+  const btn     = form.querySelector("button[type='submit']");
+  const respEl  = document.getElementById("response");
+  const respWrap = document.getElementById("response-wrap");
+
+  form.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    // Loading state
+    btn.classList.add("loading");
+    respWrap.classList.remove("hidden");
+    respEl.className = '';
+    respEl.innerHTML = '';
+
+    const data = {
+      github_username:          document.getElementById("username").value,
+      github_reponame:          document.getElementById("repo").value,
+      github_pullrequestnumber: document.getElementById("pr").value,
+      github_token:             document.getElementById("token").value
+    };
+
+    try {
+      const res = await fetch("http://127.0.0.1:8000/api/usergithubdetails/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCSRFToken()
+        },
+        body: JSON.stringify(data)
+      });
+
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+
+      const result = await res.json();
+      console.log(result);
+      respEl.className = 'success';
+      
+      
+    } catch (error) {
+      respEl.className = 'error';
+      respEl.innerHTML = `
+        <div class="status-tag err"><span class="dot"></span> Error</div><br>
+        ${error.message}
+      `;
+    } finally {
+      
+      console.log("hello")
+      fetch("http://127.0.0.1:8000/api/outputmodel/")
+          .then(res => res.json())
+          .then(data => { 
+            if (data && data.length > 0) {
+              const latestOutput = ((data[data.length-1].output));
+              respEl.innerHTML = `<div class="status-tag ok"><span class="dot"></span>Success</div><br><pre>${latestOutput}</pre>`; 
+            } else { 
+              console.log("No data available"); 
+            } 
+          })
+          .catch(err => console.error("Error fetching output:", err));
+      btn.classList.remove("loading");
+    }
+  });
+</script>
+</body>
+</html>
